@@ -27,14 +27,39 @@ def setup_processor_logger():
 
 logger = setup_processor_logger()
 
-# 구글 드라이브 업로드 함수
+# 구글 드라이브 업로드 함수 (OAuth 2.0)
+import pickle
+from google_auth_oauthlib.flow import InstalledAppFlow
+from google.auth.transport.requests import Request
+
+def get_drive_service():
+    creds = None
+    # 기존 토큰 파일이 있으면 로드
+    if os.path.exists('token.pickle'):
+        with open('token.pickle', 'rb') as token:
+            creds = pickle.load(token)
+    
+    # 토큰이 없거나 유효하지 않으면 새로 로그인
+    if not creds or not creds.valid:
+        if creds and creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+        else:
+            SCOPES = ['https://www.googleapis.com/auth/drive.file']
+            flow = InstalledAppFlow.from_client_secrets_file(
+                'credentials.json', SCOPES)
+            creds = flow.run_local_server(port=0)
+        
+        # 다음 실행을 위해 토큰 저장
+        with open('token.pickle', 'wb') as token:
+            pickle.dump(creds, token)
+
+    return build('drive', 'v3', credentials=creds)
+
 def upload_to_drive(file_path, folder_id):
     try:
         logger.info(f"Uploading file to Drive: {file_path}")
-        SCOPES = ['https://www.googleapis.com/auth/drive.file']
-        creds = service_account.Credentials.from_service_account_file(
-            'credentials.json', scopes=SCOPES)
-        service = build('drive', 'v3', credentials=creds)
+        
+        service = get_drive_service()
         
         file_metadata = {
             'name': os.path.basename(file_path),

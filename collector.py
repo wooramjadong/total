@@ -139,7 +139,9 @@ class TotalServiceCollector:
                 "download.default_directory": self.download_dir,
                 "download.prompt_for_download": False,
                 "download.directory_upgrade": True,
-                "safebrowsing.enabled": True
+                "safebrowsing.enabled": True,
+                "credentials_enable_service": False,
+                "profile.password_manager_enabled": False
             }
             options.add_experimental_option("prefs", prefs)
             
@@ -281,11 +283,13 @@ class TotalServiceCollector:
                 inquiry_btn.click()
                 time.sleep(3)
                 
+                # 다운로드 전 파일 목록 확인
+                before_files = set(os.listdir(self.download_dir))
+                
                 # 엑셀 저장
                 self.logger.info("엑셀 저장 클릭...")
                 excel_btn = self.driver.find_element(By.CSS_SELECTOR, "#mf_wfm_content_wq_uuid_737")
                 excel_btn.click()
-                time.sleep(1)
                 
                 # 엑셀 암호 팝업
                 try:
@@ -298,14 +302,28 @@ class TotalServiceCollector:
                 except Exception as e:
                     self.logger.warning(f"엑셀 암호 팝업 오류/미발생: {e}")
 
-                self.logger.info("다운로드 대기 중 (30초)...")
-                time.sleep(30)
+                self.logger.info("다운로드 완료 대기 중...")
+                latest_file = None
+                for i in range(30):
+                    current_files = set(os.listdir(self.download_dir))
+                    new_files = current_files - before_files
+                    
+                    # .crdownload 나 .tmp 가 아닌 완성된 파일 찾기
+                    valid_files = [f for f in new_files if not f.endswith('.crdownload') and not f.endswith('.tmp')]
+                    
+                    if valid_files:
+                        latest_file = os.path.join(self.download_dir, valid_files[0])
+                        self.logger.info(f"새로운 파일 다운로드 감지: {latest_file}")
+                        time.sleep(2) # 파일 쓰기 완료 대기
+                        return latest_file
+                    
+                    time.sleep(1)
                 
-                # 최신 파일 확인
+                # 시간 내에 새 파일 못 찾았으면 최신 파일 반환 (기존 로직 fallback)
                 files = os.listdir(self.download_dir)
                 if files:
                     latest_file = max([os.path.join(self.download_dir, f) for f in files], key=os.path.getmtime)
-                    self.logger.info(f"최신 파일 확보: {latest_file}")
+                    self.logger.info(f"새 파일을 감지 못함. 가장 최신 파일 반환: {latest_file}")
                     return latest_file
                 else:
                     self.logger.warning("다운로드된 파일을 찾을 수 없습니다.")
