@@ -1,0 +1,29 @@
+# Credentials & Secrets
+secrets.json
+secrets.json.json
+credentials.json
+key_file.json
+
+# Logs
+execution_log.txt
+processor_log.txt
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.env
+
+# Downloads & Output
+downloads/
+*.png
+*.jpg
+*.xlsx
+scraping_error.png
+error_screenshot.png
+
+# IDE settings
+.vscode/
+.idea/
